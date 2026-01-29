@@ -1,0 +1,1329 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Your slides don't need to be prettier. They need visual hierarchy.</title>
+<meta name="description" content="A meta-presentation about the presentation-builder skill for Claude Code.">
+
+<!-- ============================================================
+     FONTS — Clash Display (headings) + Satoshi (body)
+     Loaded from Fontshare CDN. Zero local dependencies.
+     ============================================================ -->
+<link rel="preconnect" href="https://api.fontshare.com" crossorigin>
+<link href="https://api.fontshare.com/v2/css?f[]=clash-display@400,500,600,700&display=swap" rel="stylesheet">
+<link href="https://api.fontshare.com/v2/css?f[]=satoshi@400,500,700&display=swap" rel="stylesheet">
+
+<style>
+/* ============================================================
+   CSS CUSTOM PROPERTIES — Single source of truth for theming
+   ============================================================ */
+:root {
+  /* Palette */
+  --bg-deep:       #0b1120;
+  --bg-surface:    #111827;
+  --bg-card:       #1a2332;
+  --bg-muted:      #6b7280;
+  --text-primary:  #f1f5f9;
+  --text-secondary:#94a3b8;
+  --text-muted:    #64748b;
+  --accent:        #00ffcc;
+  --accent-dim:    rgba(0, 255, 204, 0.12);
+  --accent-glow:   rgba(0, 255, 204, 0.25);
+  --danger:        #ef4444;
+  --warning:       #f59e0b;
+
+  /* Typography */
+  --font-display: 'Clash Display', system-ui, sans-serif;
+  --font-body:    'Satoshi', system-ui, sans-serif;
+
+  /* Spacing */
+  --slide-pad-x: clamp(2rem, 8vw, 8rem);
+  --slide-pad-y: clamp(2rem, 6vh, 5rem);
+
+  /* Transitions */
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --duration:      0.7s;
+}
+
+/* ============================================================
+   RESET & BASE
+   ============================================================ */
+*, *::before, *::after {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+html {
+  scroll-snap-type: y mandatory;
+  scroll-behavior: smooth;
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+body {
+  font-family: var(--font-body);
+  background: var(--bg-deep);
+  color: var(--text-primary);
+  line-height: 1.6;
+}
+
+/* ============================================================
+   SUBTLE GRID BACKGROUND — applied to body via pseudo-element
+   ============================================================ */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-image:
+    linear-gradient(rgba(255,255,255,0.02) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255,255,255,0.02) 1px, transparent 1px);
+  background-size: 60px 60px;
+}
+
+/* ============================================================
+   PROGRESS BAR — fixed at top
+   ============================================================ */
+.progress-bar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  height: 3px;
+  width: 0%;
+  background: linear-gradient(90deg, var(--accent), #00ccaa);
+  z-index: 1000;
+  transition: width 0.35s var(--ease-out-expo);
+  box-shadow: 0 0 12px var(--accent-glow);
+}
+
+/* ============================================================
+   NAVIGATION DOTS — fixed right side
+   ============================================================ */
+.nav-dots {
+  position: fixed;
+  right: 1.5rem;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 999;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.nav-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--text-muted);
+  border: none;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  padding: 0;
+  position: relative;
+}
+
+.nav-dot::after {
+  content: attr(data-label);
+  position: absolute;
+  right: 20px;
+  top: 50%;
+  transform: translateY(-50%);
+  white-space: nowrap;
+  font-size: 0.7rem;
+  font-family: var(--font-body);
+  color: var(--text-secondary);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s ease;
+}
+
+.nav-dot:hover::after {
+  opacity: 1;
+}
+
+.nav-dot.active {
+  background: var(--accent);
+  box-shadow: 0 0 8px var(--accent-glow);
+  transform: scale(1.3);
+}
+
+/* ============================================================
+   SLIDE — full viewport, scroll-snap aligned
+   ============================================================ */
+.slide {
+  min-height: 100vh;
+  width: 100%;
+  scroll-snap-align: start;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--slide-pad-y) var(--slide-pad-x);
+  position: relative;
+  z-index: 1;
+  overflow: hidden;
+}
+
+.slide-inner {
+  max-width: 1100px;
+  width: 100%;
+}
+
+/* ============================================================
+   REVEAL ANIMATIONS — elements start hidden, revealed on scroll
+   ============================================================ */
+.reveal {
+  opacity: 0;
+  transform: translateY(40px);
+  transition: opacity var(--duration) var(--ease-out-expo),
+              transform var(--duration) var(--ease-out-expo);
+}
+
+.reveal.visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* Stagger children — each child delays slightly more */
+.stagger > .reveal:nth-child(1) { transition-delay: 0s; }
+.stagger > .reveal:nth-child(2) { transition-delay: 0.1s; }
+.stagger > .reveal:nth-child(3) { transition-delay: 0.2s; }
+.stagger > .reveal:nth-child(4) { transition-delay: 0.3s; }
+.stagger > .reveal:nth-child(5) { transition-delay: 0.4s; }
+.stagger > .reveal:nth-child(6) { transition-delay: 0.5s; }
+.stagger > .reveal:nth-child(7) { transition-delay: 0.6s; }
+.stagger > .reveal:nth-child(8) { transition-delay: 0.7s; }
+
+/* ============================================================
+   TYPOGRAPHY
+   ============================================================ */
+.display-xl {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: clamp(2.4rem, 5.5vw, 4.5rem);
+  line-height: 1.08;
+  letter-spacing: -0.03em;
+  color: var(--text-primary);
+}
+
+.display-lg {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: clamp(1.8rem, 4vw, 3.2rem);
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  color: var(--text-primary);
+}
+
+.display-md {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: clamp(1.4rem, 2.8vw, 2rem);
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+}
+
+.body-lg {
+  font-size: clamp(1rem, 1.6vw, 1.3rem);
+  color: var(--text-secondary);
+  line-height: 1.7;
+  max-width: 620px;
+}
+
+.label {
+  font-family: var(--font-body);
+  font-weight: 700;
+  font-size: 0.75rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.accent {
+  color: var(--accent);
+}
+
+.muted {
+  color: var(--text-muted);
+}
+
+/* ============================================================
+   SLIDE 1 — TITLE
+   ============================================================ */
+.slide--title {
+  text-align: center;
+}
+
+.slide--title .display-xl {
+  max-width: 900px;
+  margin: 0 auto;
+}
+
+.slide--title .subtitle {
+  margin-top: 1.5rem;
+  color: var(--text-muted);
+  font-size: clamp(0.95rem, 1.4vw, 1.15rem);
+}
+
+.slide--title .scroll-hint {
+  position: absolute;
+  bottom: 2.5rem;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  animation: pulse-down 2s ease-in-out infinite;
+}
+
+.scroll-hint svg {
+  width: 20px;
+  height: 20px;
+  stroke: var(--text-muted);
+}
+
+@keyframes pulse-down {
+  0%, 100% { opacity: 0.4; transform: translateX(-50%) translateY(0); }
+  50%      { opacity: 1;   transform: translateX(-50%) translateY(6px); }
+}
+
+/* Tag line above title */
+.title-tag {
+  display: inline-block;
+  margin-bottom: 1.5rem;
+  padding: 0.4rem 1rem;
+  border: 1px solid rgba(0,255,204,0.2);
+  border-radius: 100px;
+  font-size: 0.82rem;
+  color: var(--accent);
+  background: var(--accent-dim);
+}
+
+/* ============================================================
+   SLIDE 2 — THE PROBLEM (intentionally bland)
+   ============================================================ */
+.bad-example {
+  background: #1e1e1e;
+  border-radius: 12px;
+  padding: clamp(1.5rem, 3vw, 2.5rem);
+  border: 1px solid #333;
+  max-width: 700px;
+  position: relative;
+}
+
+.bad-example .bad-label {
+  position: absolute;
+  top: -14px;
+  left: 20px;
+  background: var(--danger);
+  color: #fff;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 0.25rem 0.75rem;
+  border-radius: 4px;
+}
+
+/* Everything same size, same weight, same color — intentionally awful */
+.bad-example ul {
+  list-style: disc;
+  padding-left: 1.5rem;
+}
+
+.bad-example ul li {
+  font-size: 0.95rem;
+  color: #999;
+  line-height: 1.8;
+  font-weight: 400;
+}
+
+.bad-example .bad-title {
+  font-size: 1rem;
+  font-weight: 400;
+  color: #999;
+  margin-bottom: 0.75rem;
+}
+
+/* ============================================================
+   SLIDE 3 — THE FIX (stunning contrast)
+   ============================================================ */
+.good-example {
+  background: var(--bg-card);
+  border-radius: 16px;
+  padding: clamp(2rem, 4vw, 3rem);
+  border: 1px solid rgba(0,255,204,0.15);
+  box-shadow: 0 0 60px rgba(0,255,204,0.06);
+  max-width: 700px;
+  position: relative;
+}
+
+.good-example .good-label {
+  position: absolute;
+  top: -14px;
+  left: 20px;
+  background: var(--accent);
+  color: var(--bg-deep);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 0.25rem 0.75rem;
+  border-radius: 4px;
+}
+
+.good-example .headline {
+  font-family: var(--font-display);
+  font-size: clamp(1.6rem, 3vw, 2.4rem);
+  font-weight: 700;
+  color: var(--text-primary);
+  line-height: 1.15;
+  margin-bottom: 0.5rem;
+}
+
+.good-example .kicker {
+  color: var(--accent);
+  font-weight: 700;
+  font-size: 1rem;
+  margin-bottom: 1.5rem;
+}
+
+.good-example .support-point {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6rem;
+  margin-bottom: 0.6rem;
+}
+
+.good-example .support-point .num {
+  color: var(--accent);
+  font-weight: 700;
+  font-size: 0.8rem;
+  flex-shrink: 0;
+}
+
+.good-example .support-point .text {
+  color: var(--text-secondary);
+  font-size: 0.95rem;
+}
+
+/* ============================================================
+   SLIDE 4 — MESSAGE FIRST (interview flow)
+   ============================================================ */
+.interview-flow {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  max-width: 560px;
+}
+
+.interview-step {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 1rem 1.25rem;
+  border-radius: 12px;
+  background: var(--bg-card);
+  border: 1px solid transparent;
+  transition: border-color 0.3s ease;
+}
+
+.interview-step.highlighted {
+  border-color: var(--accent);
+  background: rgba(0,255,204,0.04);
+}
+
+.interview-step .step-num {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: 0.85rem;
+  flex-shrink: 0;
+}
+
+.interview-step.highlighted .step-num {
+  background: var(--accent);
+  color: var(--bg-deep);
+}
+
+.interview-step:not(.highlighted) .step-num {
+  background: rgba(255,255,255,0.06);
+  color: var(--text-muted);
+}
+
+.interview-step .step-text {
+  font-size: 0.95rem;
+}
+
+.interview-step.highlighted .step-text {
+  color: var(--text-primary);
+  font-weight: 500;
+}
+
+.interview-step:not(.highlighted) .step-text {
+  color: var(--text-muted);
+}
+
+/* ============================================================
+   SLIDE 5 — SHOW NOT TELL (3 direction cards)
+   ============================================================ */
+.directions-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 1.25rem;
+  margin-top: 2rem;
+}
+
+.direction-card {
+  background: var(--bg-card);
+  border: 1px solid rgba(255,255,255,0.06);
+  border-radius: 14px;
+  padding: 1.5rem;
+  transition: border-color 0.3s ease, transform 0.3s ease;
+  cursor: default;
+}
+
+.direction-card:hover {
+  border-color: var(--accent);
+  transform: translateY(-4px);
+}
+
+.direction-card .card-swatch {
+  width: 100%;
+  height: 80px;
+  border-radius: 8px;
+  margin-bottom: 1rem;
+}
+
+.direction-card:nth-child(1) .card-swatch {
+  background: linear-gradient(135deg, #0b1120, #1a2332 50%, #0b1120);
+  border: 1px solid rgba(255,255,255,0.05);
+}
+
+.direction-card:nth-child(2) .card-swatch {
+  background: linear-gradient(135deg, #0f172a, #1e3a5f 50%, #0f172a);
+  border: 1px solid rgba(56, 152, 236, 0.15);
+}
+
+.direction-card:nth-child(3) .card-swatch {
+  background: linear-gradient(135deg, #18181b, #292524 50%, #18181b);
+  border: 1px solid rgba(255,255,255,0.08);
+}
+
+.direction-card .card-name {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 1.1rem;
+  margin-bottom: 0.35rem;
+}
+
+.direction-card .card-desc {
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  line-height: 1.5;
+}
+
+/* ============================================================
+   SLIDE 6 — DATA THAT HITS (counter + comparison)
+   ============================================================ */
+.metric-block {
+  text-align: center;
+  margin-bottom: 3rem;
+}
+
+.metric-number {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: clamp(4rem, 10vw, 8rem);
+  color: var(--accent);
+  line-height: 1;
+  letter-spacing: -0.04em;
+}
+
+.metric-unit {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: clamp(2rem, 5vw, 4rem);
+  color: var(--accent);
+}
+
+.metric-context {
+  margin-top: 0.75rem;
+  color: var(--text-secondary);
+  font-size: clamp(0.95rem, 1.4vw, 1.15rem);
+  max-width: 500px;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.comparison-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1.5rem;
+  max-width: 750px;
+  margin: 0 auto;
+}
+
+.compare-card {
+  border-radius: 14px;
+  padding: clamp(1.25rem, 2.5vw, 2rem);
+  position: relative;
+}
+
+.compare-card--before {
+  background: #1e1e1e;
+  border: 1px solid #333;
+}
+
+.compare-card--after {
+  background: var(--bg-card);
+  border: 2px solid var(--accent);
+  box-shadow: 0 0 30px rgba(0,255,204,0.08);
+}
+
+.compare-card .compare-label {
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  margin-bottom: 1rem;
+}
+
+.compare-card--before .compare-label { color: var(--text-muted); }
+.compare-card--after  .compare-label { color: var(--accent); }
+
+.compare-card .compare-item {
+  font-size: 0.88rem;
+  line-height: 1.9;
+}
+
+.compare-card--before .compare-item { color: #777; }
+.compare-card--after  .compare-item { color: var(--text-secondary); }
+
+.compare-card--after .compare-item strong {
+  color: var(--text-primary);
+}
+
+/* ============================================================
+   SLIDE 7 — ONE HTML FILE (feature pills)
+   ============================================================ */
+.feature-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 2rem;
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.55rem 1.1rem;
+  background: var(--bg-card);
+  border: 1px solid rgba(255,255,255,0.06);
+  border-radius: 100px;
+  font-size: 0.88rem;
+  color: var(--text-secondary);
+  transition: border-color 0.3s ease;
+}
+
+.pill:hover {
+  border-color: var(--accent);
+}
+
+.pill .pill-icon {
+  font-size: 1rem;
+}
+
+/* Code block styling */
+.code-block {
+  background: #0d1117;
+  border: 1px solid rgba(255,255,255,0.06);
+  border-radius: 10px;
+  padding: 1.25rem 1.5rem;
+  margin-top: 2rem;
+  font-family: 'SF Mono', 'Fira Code', monospace;
+  font-size: 0.88rem;
+  color: var(--text-secondary);
+  overflow-x: auto;
+  max-width: 600px;
+}
+
+.code-block .comment { color: var(--text-muted); }
+.code-block .cmd     { color: var(--accent); }
+
+/* ============================================================
+   SLIDE 8 — PPTX CONVERSION (flow diagram)
+   ============================================================ */
+.convert-flow {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1.5rem;
+  flex-wrap: wrap;
+  margin-top: 2.5rem;
+}
+
+.convert-node {
+  padding: 1.25rem 1.75rem;
+  border-radius: 14px;
+  text-align: center;
+  min-width: 160px;
+}
+
+.convert-node--old {
+  background: #1e1e1e;
+  border: 1px solid #333;
+}
+
+.convert-node--old .node-icon { font-size: 2rem; margin-bottom: 0.5rem; }
+.convert-node--old .node-text { color: #999; font-size: 0.9rem; }
+
+.convert-node--new {
+  background: var(--bg-card);
+  border: 2px solid var(--accent);
+  box-shadow: 0 0 30px rgba(0,255,204,0.08);
+}
+
+.convert-node--new .node-icon { font-size: 2rem; margin-bottom: 0.5rem; }
+.convert-node--new .node-text { color: var(--text-primary); font-size: 0.9rem; font-weight: 500; }
+
+.convert-arrow {
+  font-size: 1.5rem;
+  color: var(--accent);
+}
+
+.preserve-list {
+  margin-top: 2.5rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  justify-content: center;
+}
+
+.preserve-tag {
+  padding: 0.4rem 0.9rem;
+  border-radius: 6px;
+  font-size: 0.82rem;
+  background: var(--accent-dim);
+  color: var(--accent);
+  font-weight: 500;
+}
+
+/* ============================================================
+   SLIDE 9 — CLOSING
+   ============================================================ */
+.slide--closing {
+  text-align: center;
+}
+
+.slide--closing .built-with {
+  margin-top: 2rem;
+  font-size: clamp(1rem, 1.6vw, 1.25rem);
+  color: var(--text-secondary);
+}
+
+.slide--closing .cta-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 2rem;
+  padding: 0.85rem 2rem;
+  background: var(--accent);
+  color: var(--bg-deep);
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 1rem;
+  text-decoration: none;
+  border-radius: 10px;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.cta-link:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 24px var(--accent-glow);
+}
+
+.closing-footer {
+  margin-top: 3rem;
+  color: var(--text-muted);
+  font-size: 0.82rem;
+}
+
+/* ============================================================
+   REDUCED MOTION — respect user preferences
+   ============================================================ */
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .reveal {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+  .slide--title .scroll-hint { animation: none; opacity: 0.5; }
+  .metric-number, .metric-unit { transition: none; }
+}
+
+/* ============================================================
+   MOBILE RESPONSIVE
+   ============================================================ */
+@media (max-width: 768px) {
+  .nav-dots { right: 0.75rem; gap: 8px; }
+  .nav-dot  { width: 8px; height: 8px; }
+  .nav-dot::after { display: none; }
+
+  .comparison-row {
+    grid-template-columns: 1fr;
+  }
+
+  .directions-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .convert-flow {
+    flex-direction: column;
+    gap: 1rem;
+  }
+
+  .convert-arrow {
+    transform: rotate(90deg);
+  }
+
+  .slide {
+    padding-left: 1.25rem;
+    padding-right: 1.25rem;
+  }
+}
+
+@media (max-width: 480px) {
+  .feature-pills { gap: 0.5rem; }
+  .pill { font-size: 0.8rem; padding: 0.45rem 0.85rem; }
+}
+</style>
+</head>
+
+<body>
+
+<!-- ============================================================
+     PROGRESS BAR
+     ============================================================ -->
+<div class="progress-bar" id="progressBar" aria-hidden="true"></div>
+
+<!-- ============================================================
+     NAVIGATION DOTS
+     ============================================================ -->
+<nav class="nav-dots" id="navDots" aria-label="Slide navigation"></nav>
+
+<!-- ============================================================
+     SLIDE 1 — TITLE
+     ============================================================ -->
+<section class="slide slide--title" data-slide="0" data-label="Title">
+  <div class="slide-inner stagger">
+    <div class="reveal">
+      <span class="title-tag">A presentation about presentations</span>
+    </div>
+    <h1 class="display-xl reveal">
+      Your slides don't need to be prettier.<br>
+      <span class="accent">They need visual hierarchy.</span>
+    </h1>
+    <p class="subtitle reveal">
+      Meet the skill that builds presentation-grade HTML from a conversation.
+    </p>
+  </div>
+  <div class="scroll-hint" aria-hidden="true">
+    <span>Scroll</span>
+    <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round">
+      <path d="M12 5v14M5 12l7 7 7-7"/>
+    </svg>
+  </div>
+</section>
+
+<!-- ============================================================
+     SLIDE 2 — THE PROBLEM
+     ============================================================ -->
+<section class="slide" data-slide="1" data-label="The problem">
+  <div class="slide-inner stagger">
+    <p class="label reveal">The problem</p>
+    <h2 class="display-lg reveal" style="margin: 0.75rem 0 0.5rem;">
+      Everything looks the same importance.
+    </h2>
+    <p class="body-lg reveal" style="margin-bottom: 2rem;">
+      Same size. Same weight. Same color. Your audience has no idea where to look first.
+    </p>
+
+    <!-- Intentionally bland "bad" example -->
+    <div class="bad-example reveal">
+      <div class="bad-label">What most slides look like</div>
+      <p class="bad-title">Q3 Performance Overview</p>
+      <ul>
+        <li>Revenue grew 12% quarter-over-quarter to $4.2M</li>
+        <li>Customer acquisition cost decreased to $185</li>
+        <li>Net retention rate held steady at 108%</li>
+        <li>Enterprise segment grew 34% (largest gain)</li>
+        <li>Three new product features shipped on schedule</li>
+        <li>Support ticket volume dropped 18%</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================
+     SLIDE 3 — THE FIX
+     ============================================================ -->
+<section class="slide" data-slide="2" data-label="The fix">
+  <div class="slide-inner stagger">
+    <p class="label reveal">Same content, redesigned</p>
+    <h2 class="display-lg reveal" style="margin: 0.75rem 0 0.5rem;">
+      Hierarchy tells the story <span class="accent">for you.</span>
+    </h2>
+    <p class="body-lg reveal" style="margin-bottom: 2rem;">
+      Big takeaway first. Supporting data smaller and lighter. Your audience reads it in the right order.
+    </p>
+
+    <!-- Stunning redesigned version -->
+    <div class="good-example reveal">
+      <div class="good-label">With visual hierarchy</div>
+      <p class="kicker">Q3 Performance</p>
+      <p class="headline">Enterprise segment grew 34% &mdash;<br>our strongest quarter yet.</p>
+      <div style="margin-top: 1.5rem; display: flex; flex-direction: column; gap: 0.45rem;">
+        <div class="support-point">
+          <span class="num">01</span>
+          <span class="text">Revenue up 12% QoQ to $4.2M, driven by enterprise expansion</span>
+        </div>
+        <div class="support-point">
+          <span class="num">02</span>
+          <span class="text">CAC down to $185 &mdash; net retention steady at 108%</span>
+        </div>
+        <div class="support-point">
+          <span class="num">03</span>
+          <span class="text">3 features shipped on time &middot; support tickets down 18%</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================
+     SLIDE 4 — MESSAGE FIRST
+     ============================================================ -->
+<section class="slide" data-slide="3" data-label="Message first">
+  <div class="slide-inner stagger">
+    <p class="label reveal">How it works</p>
+    <h2 class="display-lg reveal" style="margin: 0.75rem 0 0.5rem;">
+      &ldquo;What decision do you need?&rdquo;<br>
+      <span class="muted" style="font-size: 0.65em;">comes before &ldquo;What color?&rdquo;</span>
+    </h2>
+    <p class="body-lg reveal" style="margin-bottom: 2rem;">
+      The skill interviews you about your message, audience, and outcome&nbsp;&mdash; before touching a single pixel.
+    </p>
+
+    <div class="interview-flow reveal">
+      <div class="interview-step highlighted">
+        <div class="step-num">1</div>
+        <div class="step-text">What's the one thing the audience should walk away with?</div>
+      </div>
+      <div class="interview-step highlighted">
+        <div class="step-num">2</div>
+        <div class="step-text">Who's in the room? Executives, engineers, investors?</div>
+      </div>
+      <div class="interview-step highlighted">
+        <div class="step-num">3</div>
+        <div class="step-text">What do you need them to do after this presentation?</div>
+      </div>
+      <div class="interview-step">
+        <div class="step-num">4</div>
+        <div class="step-text">Color preferences, brand guidelines, tone</div>
+      </div>
+      <div class="interview-step">
+        <div class="step-num">5</div>
+        <div class="step-text">Visual direction &amp; layout</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================
+     SLIDE 5 — SHOW NOT TELL
+     ============================================================ -->
+<section class="slide" data-slide="4" data-label="Visual directions">
+  <div class="slide-inner stagger">
+    <p class="label reveal">No guessing</p>
+    <h2 class="display-lg reveal" style="margin: 0.75rem 0 0.5rem;">
+      Three directions. <span class="accent">You pick.</span>
+    </h2>
+    <p class="body-lg reveal">
+      No more guessing what &ldquo;minimalist&rdquo; means. You see the options. You choose.
+    </p>
+
+    <div class="directions-grid reveal">
+      <div class="direction-card">
+        <div class="card-swatch"></div>
+        <p class="card-name">Midnight Executive</p>
+        <p class="card-desc">Dark palette with sharp contrast. For boardrooms and investor updates.</p>
+      </div>
+      <div class="direction-card">
+        <div class="card-swatch"></div>
+        <p class="card-name">Ocean Blueprint</p>
+        <p class="card-desc">Deep blues with data-forward layouts. For technical deep-dives and roadmaps.</p>
+      </div>
+      <div class="direction-card">
+        <div class="card-swatch"></div>
+        <p class="card-name">Carbon Minimal</p>
+        <p class="card-desc">Warm neutrals, generous whitespace. For product launches and all-hands.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================
+     SLIDE 6 — DATA THAT HITS
+     ============================================================ -->
+<section class="slide" data-slide="5" data-label="Data impact">
+  <div class="slide-inner stagger">
+    <div class="metric-block reveal" id="metricBlock">
+      <div>
+        <span class="metric-number" id="metricCounter" data-target="40">0</span><span class="metric-unit">%</span>
+      </div>
+      <p class="metric-context">
+        reduction in meeting follow-ups when slides communicate with clear visual hierarchy.
+      </p>
+    </div>
+
+    <div class="comparison-row">
+      <div class="compare-card compare-card--before reveal">
+        <p class="compare-label">Before</p>
+        <p class="compare-item">10-slide deck, uniform styling</p>
+        <p class="compare-item">30-minute meeting runs 50 min</p>
+        <p class="compare-item">5 follow-up emails to clarify</p>
+        <p class="compare-item">Decision delayed one week</p>
+      </div>
+      <div class="compare-card compare-card--after reveal">
+        <p class="compare-label">After</p>
+        <p class="compare-item"><strong>6 slides</strong>, clear hierarchy</p>
+        <p class="compare-item"><strong>30-minute meeting</strong> ends at 25 min</p>
+        <p class="compare-item"><strong>1 follow-up</strong> &mdash; action items only</p>
+        <p class="compare-item"><strong>Decision made</strong> in the room</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================
+     SLIDE 7 — ONE HTML FILE
+     ============================================================ -->
+<section class="slide" data-slide="6" data-label="One file">
+  <div class="slide-inner stagger">
+    <p class="label reveal">Zero dependencies</p>
+    <h2 class="display-lg reveal" style="margin: 0.75rem 0 0.5rem;">
+      One HTML file. <span class="accent">That's the whole deck.</span>
+    </h2>
+    <p class="body-lg reveal">
+      No npm. No build tools. No framework. Open it in a browser. Done.
+    </p>
+
+    <div class="feature-pills reveal">
+      <span class="pill"><span class="pill-icon">&#9889;</span> Self-contained</span>
+      <span class="pill"><span class="pill-icon">&#128241;</span> Responsive</span>
+      <span class="pill"><span class="pill-icon">&#9000;</span> Keyboard nav</span>
+      <span class="pill"><span class="pill-icon">&#127912;</span> Scroll-snap</span>
+      <span class="pill"><span class="pill-icon">&#9855;</span> Accessible</span>
+      <span class="pill"><span class="pill-icon">&#128256;</span> Auto-fits screens</span>
+      <span class="pill"><span class="pill-icon">&#128196;</span> Printable</span>
+    </div>
+
+    <div class="code-block reveal">
+      <span class="comment"># That's it. Really.</span><br>
+      <span class="cmd">open</span> presentation.html
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================
+     SLIDE 8 — PPTX CONVERSION
+     ============================================================ -->
+<section class="slide" data-slide="7" data-label="PPTX convert">
+  <div class="slide-inner stagger" style="text-align: center;">
+    <p class="label reveal">Already have a deck?</p>
+    <h2 class="display-lg reveal" style="margin: 0.75rem 0 0.5rem;">
+      Convert your .pptx. <span class="accent">Upgrade the design.</span>
+    </h2>
+    <p class="body-lg reveal" style="margin: 0 auto 1rem;">
+      Drop in your existing PowerPoint. The skill preserves your content and images &mdash; then rebuilds the design with proper hierarchy.
+    </p>
+
+    <div class="convert-flow reveal">
+      <div class="convert-node convert-node--old">
+        <div class="node-icon">&#128462;</div>
+        <div class="node-text">deck.pptx</div>
+      </div>
+      <div class="convert-arrow">&#10230;</div>
+      <div class="convert-node convert-node--new">
+        <div class="node-icon">&#9889;</div>
+        <div class="node-text">presentation.html</div>
+      </div>
+    </div>
+
+    <div class="preserve-list reveal">
+      <span class="preserve-tag">Images preserved</span>
+      <span class="preserve-tag">Content intact</span>
+      <span class="preserve-tag">Slide order kept</span>
+      <span class="preserve-tag">Speaker notes included</span>
+      <span class="preserve-tag">Design upgraded</span>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================
+     SLIDE 9 — CLOSING
+     ============================================================ -->
+<section class="slide slide--closing" data-slide="8" data-label="Closing">
+  <div class="slide-inner stagger">
+    <p class="label reveal">Try it</p>
+    <h2 class="display-xl reveal">
+      Built with <span class="accent">Claude Code.</span>
+    </h2>
+    <p class="built-with reveal">
+      One conversation. One file. Presentation-grade output.
+    </p>
+    <div class="reveal">
+      <a class="cta-link" href="https://claude.ai/claude-code" target="_blank" rel="noopener">
+        Get the skill &nbsp;&#8599;
+      </a>
+    </div>
+    <p class="closing-footer reveal">
+      This entire presentation is a single HTML file &mdash; built by the skill it describes.
+    </p>
+  </div>
+</section>
+
+<!-- ============================================================
+     JAVASCRIPT — Navigation, animations, counter
+     ============================================================ -->
+<script>
+/**
+ * SlidePresentation
+ * -----------------
+ * Manages keyboard navigation, progress bar, nav dots,
+ * scroll-triggered reveals, and the animated counter.
+ */
+class SlidePresentation {
+  constructor() {
+    // Gather all slides
+    this.slides = [...document.querySelectorAll('.slide')];
+    this.total  = this.slides.length;
+    this.current = 0;
+
+    // DOM refs
+    this.progressBar = document.getElementById('progressBar');
+    this.navDotsContainer = document.getElementById('navDots');
+    this.metricCounter = document.getElementById('metricCounter');
+
+    // State
+    this.counterAnimated = false;
+
+    this.init();
+  }
+
+  /* --------------------------------------------------------
+     INITIALIZATION
+     -------------------------------------------------------- */
+  init() {
+    this.buildNavDots();
+    this.setupKeyboardNav();
+    this.setupScrollObserver();
+    this.setupRevealObserver();
+    this.setupCounterObserver();
+
+    // Initial state
+    this.updateProgress(0);
+    this.updateActiveDot(0);
+  }
+
+  /* --------------------------------------------------------
+     NAV DOTS — one per slide, built dynamically
+     -------------------------------------------------------- */
+  buildNavDots() {
+    this.slides.forEach((slide, i) => {
+      const dot = document.createElement('button');
+      dot.classList.add('nav-dot');
+      dot.setAttribute('aria-label', `Go to slide ${i + 1}: ${slide.dataset.label || ''}`);
+      dot.dataset.label = slide.dataset.label || '';
+      dot.addEventListener('click', () => {
+        this.slides[i].scrollIntoView({ behavior: 'smooth' });
+      });
+      this.navDotsContainer.appendChild(dot);
+    });
+    this.dots = [...this.navDotsContainer.querySelectorAll('.nav-dot')];
+  }
+
+  /* --------------------------------------------------------
+     KEYBOARD NAVIGATION — arrows, space, page up/down
+     -------------------------------------------------------- */
+  setupKeyboardNav() {
+    document.addEventListener('keydown', (e) => {
+      let target = null;
+
+      switch (e.key) {
+        case 'ArrowDown':
+        case 'ArrowRight':
+        case ' ':
+        case 'PageDown':
+          e.preventDefault();
+          target = Math.min(this.current + 1, this.total - 1);
+          break;
+        case 'ArrowUp':
+        case 'ArrowLeft':
+        case 'PageUp':
+          e.preventDefault();
+          target = Math.max(this.current - 1, 0);
+          break;
+        case 'Home':
+          e.preventDefault();
+          target = 0;
+          break;
+        case 'End':
+          e.preventDefault();
+          target = this.total - 1;
+          break;
+        default:
+          return;
+      }
+
+      if (target !== null) {
+        this.slides[target].scrollIntoView({ behavior: 'smooth' });
+      }
+    });
+  }
+
+  /* --------------------------------------------------------
+     SCROLL OBSERVER — tracks which slide is in view
+     -------------------------------------------------------- */
+  setupScrollObserver() {
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            const idx = this.slides.indexOf(entry.target);
+            if (idx !== -1) {
+              this.current = idx;
+              this.updateProgress(idx);
+              this.updateActiveDot(idx);
+            }
+          }
+        });
+      },
+      { threshold: 0.55 }
+    );
+
+    this.slides.forEach((slide) => observer.observe(slide));
+  }
+
+  /* --------------------------------------------------------
+     REVEAL OBSERVER — fade+slide elements into view
+     -------------------------------------------------------- */
+  setupRevealObserver() {
+    const reveals = document.querySelectorAll('.reveal');
+    const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    if (prefersReducedMotion) {
+      // Instantly show everything if reduced motion is preferred
+      reveals.forEach((el) => el.classList.add('visible'));
+      return;
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            entry.target.classList.add('visible');
+          }
+        });
+      },
+      { threshold: 0.15, rootMargin: '0px 0px -40px 0px' }
+    );
+
+    reveals.forEach((el) => observer.observe(el));
+  }
+
+  /* --------------------------------------------------------
+     COUNTER OBSERVER — animate the metric number on scroll
+     -------------------------------------------------------- */
+  setupCounterObserver() {
+    if (!this.metricCounter) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting && !this.counterAnimated) {
+            this.counterAnimated = true;
+            this.animateCounter();
+          }
+        });
+      },
+      { threshold: 0.5 }
+    );
+
+    observer.observe(this.metricCounter);
+  }
+
+  /**
+   * Animate counter from 0 to target value using easeOutExpo
+   */
+  animateCounter() {
+    const target   = parseInt(this.metricCounter.dataset.target, 10);
+    const duration = 1800; // ms
+    const start    = performance.now();
+
+    const easeOutExpo = (t) => (t === 1 ? 1 : 1 - Math.pow(2, -10 * t));
+
+    const tick = (now) => {
+      const elapsed  = now - start;
+      const progress = Math.min(elapsed / duration, 1);
+      const eased    = easeOutExpo(progress);
+      const value    = Math.round(eased * target);
+
+      this.metricCounter.textContent = value;
+
+      if (progress < 1) {
+        requestAnimationFrame(tick);
+      }
+    };
+
+    requestAnimationFrame(tick);
+  }
+
+  /* --------------------------------------------------------
+     UI UPDATES
+     -------------------------------------------------------- */
+  updateProgress(idx) {
+    const pct = ((idx) / (this.total - 1)) * 100;
+    this.progressBar.style.width = `${pct}%`;
+  }
+
+  updateActiveDot(idx) {
+    this.dots.forEach((dot, i) => {
+      dot.classList.toggle('active', i === idx);
+    });
+  }
+}
+
+/* --------------------------------------------------------
+   BOOT — instantiate once DOM is ready
+   -------------------------------------------------------- */
+document.addEventListener('DOMContentLoaded', () => {
+  new SlidePresentation();
+});
+</script>
+
+</body>
+</html>
